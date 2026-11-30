@@ -9,6 +9,8 @@ with the event total and time span, then one tidy line per event.
 
 It now ranks three views, most active users, busiest hours, and activity by type, all through one shared function. It filters as well as ranks, with a login-activity view and a per-user breakdown built from list comprehensions. Moreover it reads the staff roster from users.csv and joins it to the log to report activity by department.
 
+It now parses the upgraded log with a regular expression and reports the most requested paths and the failed requests, by department and by path.
+
 ```
 python3 cloudbyte_report.py
 ```

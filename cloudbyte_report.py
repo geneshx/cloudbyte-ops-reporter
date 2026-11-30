@@ -2,6 +2,8 @@
 """CloudByte Ops Reporter: summarise CloudByte's activity from the command line."""
 
 import csv
+import re
+LOG_LINE = r'(?P<date>[0-9-]+)T(?P<time>[0-9:]+) (?P<user>[a-z]+) (?P<action>[a-z]+) "(?P<path>[^"]+)" (?P<status>[0-9]+)'
 
 def count_and_rank(records, get_key):
     """Return (count, key) pairs for the records, ranked most-frequent first."""
@@ -38,6 +40,22 @@ def by_count_then_name(pair):
     return (-count, name)       # busiest first (negated count), ties A->Z by name
 
 def get_user(record):
+    return record["user"]
+
+def get_hour(record):
+    return record["time"][:2]
+
+def get_action(record):
+    return record["action"]
+
+def get_path(record):
+    return record["path"]
+
+def get_status(record):
+    return record["status"]
+
+"""
+def get_user(record):
     return record.split()[1]
 
 def get_hour(record):
@@ -45,6 +63,7 @@ def get_hour(record):
 
 def get_action(record):
     return record.split()[2]
+"""
 
 def main():
     # ... the log reading, header, and event lines stay unchanged ...
@@ -52,7 +71,7 @@ def main():
 # def main():
     # Read the access log into a list of records (one line per event).
     with open("cloudbyte_access.log") as f:
-        records = [line for line in f]
+        records = [re.fullmatch(LOG_LINE, line.strip()).groupdict() for line in f]
 
     # Read the staff roster into a {username: department} lookup.
     with open("users.csv") as f:
@@ -67,10 +86,8 @@ def main():
 
     # Header: how many events, and the span from the first to the last.
     total = len(records)
-    first_timestamp = records[0].split()[0]
-    last_timestamp = records[-1].split()[0]
-    first = f"{first_timestamp[:10]} {first_timestamp[11:]}"
-    last = f"{last_timestamp[:10]} {last_timestamp[11:]}"
+    first = f"{records[0]["date"]} {records[0]["time"]}"
+    last = f"{records[-1]["date"]} {records[-1]["time"]}"
 
     print("CloudByte Access Report")
     print(f"{total} events from {first} to {last}")
@@ -78,10 +95,7 @@ def main():
 
     # One reformatted line per event.
     for record in records:
-        timestamp, username, action = record.split()
-        date = timestamp[:10]
-        time = timestamp[11:]
-        print(f"{date} {time}  {username} {action}")
+        print(f"{record["date"]} {record["time"]} {record["user"]} {record["action"]}")
 
         """
         fields = record.split()
@@ -138,6 +152,32 @@ def main():
     print("Activity by department")
     for rank, (count, department) in enumerate(dept_pairs, start=1):
         print(f"  {rank}. {department}: {count} events")
+
+    print()
+    
+    # Most requested paths.
+    path_pairs = count_and_rank(records, get_path)
+    print("Most requested paths")
+    for rank, (count, path) in enumerate(path_pairs, start=1):
+        print(f"  {rank}. {path}: {count} requests")
+
+    print()
+
+    # Failed requests by department.
+    failures = [r for r in records if get_status(r) != "200"]
+    failed_pairs = count_and_rank(failures, get_user)
+    failed_dept_pairs = total_and_rank(failed_pairs, dept_of)
+    print("Failed requests by department")
+    for rank, (count, department) in enumerate(failed_dept_pairs, start=1):
+        print(f"  {rank}. {department}: {count} failed requests")
+
+    print()
+
+    # Failed requests by path.
+    failed_path_pairs = count_and_rank(failures, get_path)
+    print("Failed requests by path")
+    for rank, (count, path) in enumerate(failed_path_pairs, start=1):
+        print(f"  {rank}. {path}: {count} failed paths")
 
 """
     # Count how many events each user generated.
