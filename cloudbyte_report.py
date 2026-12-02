@@ -1,9 +1,47 @@
 #!/usr/bin/env python3
 """CloudByte Ops Reporter: summarise CloudByte's activity from the command line."""
 
+import argparse
 import csv
+import logging
 import re
+
+# Section 8 worked solution for the CloudByte Ops Reporter: the Section 7 tool
+# given a command line and log messages. Three values that were written in the
+# source of main() now come from the command line via argparse: the log path (a
+# positional with a default), the roster path (--roster), and the one user the
+# per-user report is about (--user; absent means skip that report). A module
+# logger sends log messages to stderr instead of print() to stdout, so the report
+# stays clean when it is redirected to a file, and a malformed log line is
+# skipped-and-logged instead of crashing the whole run. -v turns on the
+# INFO-level log messages.
+
 LOG_LINE = r'(?P<date>[0-9-]+)T(?P<time>[0-9:]+) (?P<user>[a-z]+) (?P<action>[a-z]+) "(?P<path>[^"]+)" (?P<status>[0-9]+)'
+
+log = logging.getLogger("cloudbyte_report")
+
+def build_parser():
+    """Build the command-line parser for the Ops Reporter."""
+    parser = argparse.ArgumentParser(
+        description="Summarise CloudByte activity from the command line.",
+    )
+    parser.add_argument(
+        "log", nargs="?", default="cloudbyte_access.log",
+        help="path to the access log (default: cloudbyte_access.log)",
+    )
+    parser.add_argument(
+        "--roster", default="users.csv",
+        help="path to the staff roster CSV (default: users.csv)",
+    )
+    parser.add_argument(
+        "--user",
+        help="also print the per-action report for this one username",
+    )
+    parser.add_argument(
+        "-v", "--verbose", action="store_true",
+        help="show INFO-level log messages on stderr",
+    )
+    return parser
 
 def count_and_rank(records, get_key):
     """Return (count, key) pairs for the records, ranked most-frequent first."""
@@ -66,15 +104,37 @@ def get_action(record):
 """
 
 def main():
-    # ... the log reading, header, and event lines stay unchanged ...
+    args = build_parser().parse_args()
+
+    # Configure logging once, before any log call. -v raises the level to INFO;
+    # otherwise only WARNING and above show. Log messages go to stderr, so the
+    # report on stdout stays clean when it is redirected to a file.
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(levelname)s: %(message)s",
+    )
 
 # def main():
-    # Read the access log into a list of records (one line per event).
+    # Read the access log into a list of records (one dict per event). A line
+    # that does not match the pattern is skipped and logged, not crashed on.
+
+    records = []
+    with open(args.log) as f:
+        for lineno, line in enumerate(f, start=1):
+            match = re.fullmatch(LOG_LINE, line.strip())
+            if match is None:
+                log.warning("skipping malformed line %d in %s", lineno, args.log)
+                continue
+            records.append(match.groupdict())
+    log.info("loaded %d records from %s", len(records), args.log)
+
+    """
     with open("cloudbyte_access.log") as f:
         records = [re.fullmatch(LOG_LINE, line.strip()).groupdict() for line in f]
+    """
 
     # Read the staff roster into a {username: department} lookup.
-    with open("users.csv") as f:
+    with open(args.roster) as f:
         dept_of = {row["username"]: row["department"] for row in csv.DictReader(f)}
 
     """
@@ -137,14 +197,38 @@ def main():
 
     print()
 
-    # Activity for one user (that person's events only).
+    # Activity for one user (that person's events only) - only when --user is given.
+    """
+    for get_user(args.user) in records:
+        if args.user:
+                person = args.user 
+                person_events = [r for r in records if get_user(r) == person]
+                person_pairs = count_and_rank(person_events, get_action)
+                print(f"Activity for {person}")
+                for rank, (count, action) in enumerate(person_pairs, start=1):
+                    print(f"  {rank}. {action}: {count} events")
+        else:
+            print("no --user given or no valid user; skipping the per-user report")
+    """
+    
+    if args.user:
+        person = args.user 
+        person_events = [r for r in records if get_user(r) == person]
+        person_pairs = count_and_rank(person_events, get_action)
+        print(f"Activity for {person}")
+        for rank, (count, action) in enumerate(person_pairs, start=1):
+            print(f"  {rank}. {action}: {count} events")
+    else:
+        print("no --user given; skipping the per-user report")
+
+    """
     person = "alice"
     person_events = [r for r in records if get_user(r) == person]
     person_pairs = count_and_rank(person_events, get_action)
     print(f"Activity for {person}")
     for rank, (count, action) in enumerate(person_pairs, start=1):
         print(f"  {rank}. {action}: {count} events")
-
+    """
     print()
 
     # Activity by department (join the ranked user counts to the roster).
