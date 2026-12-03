@@ -198,19 +198,6 @@ def main():
     print()
 
     # Activity for one user (that person's events only) - only when --user is given.
-    """
-    for get_user(args.user) in records:
-        if args.user:
-                person = args.user 
-                person_events = [r for r in records if get_user(r) == person]
-                person_pairs = count_and_rank(person_events, get_action)
-                print(f"Activity for {person}")
-                for rank, (count, action) in enumerate(person_pairs, start=1):
-                    print(f"  {rank}. {action}: {count} events")
-        else:
-            print("no --user given or no valid user; skipping the per-user report")
-    """
-    
     if args.user:
         person = args.user 
         person_events = [r for r in records if get_user(r) == person]
@@ -219,7 +206,7 @@ def main():
         for rank, (count, action) in enumerate(person_pairs, start=1):
             print(f"  {rank}. {action}: {count} events")
     else:
-        print("no --user given; skipping the per-user report")
+        log.info("no --user given; skipping the per-user report")
 
     """
     person = "alice"
