@@ -4,7 +4,7 @@ A command-line tool that summarises CloudByte Solutions' operational activity.
 Built across the Python chapter of the cloud bootcamp, one feature per section.
 (Python Version 3.15.2 - no CloudByte Ops Reporter dependencies: requirements.txt: empty)
 
---help displays usage / positional argumants / options (s. copied below)
+--help displays usage / positional arguments / options (s. copied below)
 <img width="778" height="220" alt="image" src="https://github.com/user-attachments/assets/3e40aadb-ce43-4f56-a178-7ca7d7f21f23" />
 
 
